@@ -2,6 +2,7 @@ package com.example.geiss.engine
 
 import android.util.Log
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.Schema
 import com.google.firebase.ai.type.content
@@ -80,6 +81,14 @@ object AiPresetGenerator {
         val cleanPrompt = userPrompt.trim()
         if (cleanPrompt.isEmpty()) {
             return Result.failure(IllegalArgumentException("Enter a description for the preset."))
+        }
+        val firebaseReady = runCatching { FirebaseApp.getInstance() }.isSuccess
+        if (!firebaseReady) {
+            return Result.failure(
+                IllegalStateException(
+                    "Firebase is not initialized in this build. Include app/google-services.json or run from AI Studio."
+                )
+            )
         }
         return try {
             val response = withTimeout(60_000L) {

@@ -30,9 +30,14 @@ class ExampleRobolectricTest {
         val launchIntent = Intent(context, MainActivity::class.java).apply {
             putExtra("FIREBASE_APPCHECK_DEBUG_TOKEN", "00000000-0000-0000-0000-000000000001")
         }
+        val configured = isFirebaseConfigured(context)
         val ok = configureAppCheck(context, launchIntent)
-        assertTrue("configureAppCheck should succeed", ok)
-        assertFalse("FirebaseApp should be initialized", FirebaseApp.getApps(context).isEmpty())
+        if (configured) {
+            assertTrue("configureAppCheck should succeed when google-services.json is present", ok)
+            assertFalse("FirebaseApp should be initialized", FirebaseApp.getApps(context).isEmpty())
+        } else {
+            assertFalse("configureAppCheck should return false cleanly without google-services.json", ok)
+        }
 
         val activity = Robolectric.buildActivity(MainActivity::class.java, launchIntent)
             .create()

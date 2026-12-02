@@ -15,13 +15,26 @@ private const val DEBUG_STORE_PREFIX = "com.google.firebase.appcheck.debug.store
 private const val DEBUG_SECRET_KEY = "com.google.firebase.appcheck.debug.DEBUG_SECRET"
 private const val RECAPTCHA_SITE_KEY_RES = "recaptcha_site_key"
 
+private const val GOOGLE_APP_ID_RES = "google_app_id"
+
 @Volatile
 private var appCheckInstalled = false
+
+fun isFirebaseConfigured(context: Context): Boolean {
+    val appContext = context.applicationContext ?: context
+    if (FirebaseApp.getApps(appContext).isNotEmpty()) return true
+    val resId = appContext.resources.getIdentifier(GOOGLE_APP_ID_RES, "string", appContext.packageName)
+    return resId != 0 && appContext.getString(resId).isNotBlank()
+}
 
 fun configureAppCheck(context: Context, intent: Intent?): Boolean {
     val appContext = context.applicationContext ?: context
     return try {
         val app = if (FirebaseApp.getApps(appContext).isEmpty()) {
+            if (!isFirebaseConfigured(appContext)) {
+                Log.w(TAG, "Firebase resources (google_app_id from google-services.json) not found in this build.")
+                return false
+            }
             FirebaseApp.initializeApp(appContext)
         } else {
             FirebaseApp.getInstance()
