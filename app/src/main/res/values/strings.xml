@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">GeissDrop</string>
+    <string name="wallpaper_name">GeissDrop MilkDrop</string>
+    <string name="wallpaper_description">Real-time OpenGL ES MilkDrop / Geiss audio-reactive visualizer live wallpaper</string>
+    <string name="cd_visualizer_canvas">Geiss MilkDrop live visualizer canvas</string>
+    <string name="cd_play_pause">Play or pause audio</string>
+    <string name="cd_previous_track">Previous track</string>
+    <string name="cd_next_track">Next track</string>
+    <string name="cd_previous_preset">Previous preset</string>
+    <string name="cd_next_preset">Next preset</string>
+    <string name="cd_random_preset">Random preset</string>
+    <string name="cd_open_presets">Browse MilkDrop presets</string>
+    <string name="cd_open_library">Open music library</string>
+    <string name="cd_open_editor">Open .milk equation editor</string>
+    <string name="cd_toggle_hud">Toggle studio HUD</string>
+    <string name="cd_shuffle">Toggle shuffle</string>
+    <string name="cd_repeat">Toggle repeat</string>
+    <string name="cd_auto_cycle">Toggle auto-cycle presets</string>
+    <string name="cd_add_audio">Import local audio files</string>
+    <string name="cd_import_milk">Import .milk preset file</string>
+    <string name="cd_import_zip">Import .zip archive</string>
+    <string name="cd_live_wallpaper">Set as Android Live Wallpaper</string>
+    <string name="cd_favorite_preset">Favorite preset</string>
+    <string name="cd_album_art">Track album artwork</string>
+    <string name="cd_credits">Credits and open-source licenses</string>
+    <string name="cd_generate_preset">Generate MilkDrop preset with AI</string>
+</resources>

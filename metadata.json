@@ -1,0 +1,6 @@
+{
+  "name": "GeissDrop",
+  "description": "Music player porting the open-source MilkDrop / Geiss engine to Android with OpenGL ES feedback warps, .milk preset parsing, equation evaluation, real-time FFT, and local audio playback.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
