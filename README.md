@@ -36,6 +36,8 @@ gradle :app:assembleDebug
 gradle :app:testDebugUnitTest
 ```
 
+Continuous Integration is configured in [`.github/workflows/build.yml`](.github/workflows/build.yml) to restore `debug.keystore`, run `:app:testDebugUnitTest`, assemble the debug APK, and publish build artifacts on every push or pull request.
+
 > **Note on AI Preset Generation:** AI preset generation uses **Firebase AI Logic** (`com.google.firebase:firebase-ai`) protected by **Firebase App Check** (`google-services.json` and `recaptcha_site_key` in `res/values/firebase_applet_config.xml`), requiring no client-side API key in `.env`.
 
 ---
