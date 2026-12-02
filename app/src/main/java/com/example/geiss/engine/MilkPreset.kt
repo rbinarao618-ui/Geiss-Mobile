@@ -14,6 +14,7 @@ data class CustomWaveConfig(
     val g: Float = 1.0f,
     val b: Float = 1.0f,
     val a: Float = 1.0f,
+    val initCode: String = "",
     val perFrameCode: String = "",
     val perPointCode: String = ""
 )
@@ -30,6 +31,8 @@ data class CustomShapeConfig(
     val y: Float = 0.5f,
     val rad: Float = 0.1f,
     val ang: Float = 0.0f,
+    val texAng: Float = 0.0f,
+    val texZoom: Float = 1.0f,
     val r: Float = 1.0f,
     val g: Float = 0.0f,
     val b: Float = 0.0f,
@@ -42,6 +45,7 @@ data class CustomShapeConfig(
     val borderG: Float = 1.0f,
     val borderB: Float = 1.0f,
     val borderA: Float = 0.0f,
+    val initCode: String = "",
     val perFrameCode: String = ""
 )
 
@@ -64,6 +68,7 @@ data class MilkPreset(
     val bMaximizeWaveColor: Boolean = true,
     val bTexWrap: Boolean = true,
     val bDarkenCenter: Boolean = false,
+    val bMotionVectorsOn: Boolean = true,
     val bBrighten: Boolean = false,
     val bDarken: Boolean = false,
     val bSolarize: Boolean = false,
@@ -116,6 +121,11 @@ data class MilkPreset(
     val perPixelCode: String = "",
     val customWaves: List<CustomWaveConfig> = emptyList(),
     val customShapes: List<CustomShapeConfig> = emptyList(),
+    val psVersion: Int = 0,
+    val psVersionWarp: Int = 0,
+    val psVersionComp: Int = 0,
+    val warpShaderCode: String = "",
+    val compShaderCode: String = "",
     val rawSource: String = "",
     val isUserImported: Boolean = false
 )

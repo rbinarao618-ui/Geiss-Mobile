@@ -4,7 +4,8 @@ import java.util.TreeMap
 import java.util.UUID
 
 /**
- * Parses and serializes authentic Winamp MilkDrop / projectM `.milk` preset files.
+ * Parses and serializes authentic Winamp MilkDrop 1 & 2 / projectM `.milk` preset files,
+ * preserving custom waves, custom shapes, init blocks, and MilkDrop 2 warp/comp shader bodies.
  */
 object MilkPresetParser {
 
@@ -20,14 +21,27 @@ object MilkPresetParser {
         val perFrameInitLines = TreeMap<Int, String>()
         val perFrameLines = TreeMap<Int, String>()
         val perPixelLines = TreeMap<Int, String>()
+        val warpShaderLines = TreeMap<Int, String>()
+        val compShaderLines = TreeMap<Int, String>()
 
+        val waveInit = Array(4) { TreeMap<Int, String>() }
         val wavePerFrame = Array(4) { TreeMap<Int, String>() }
         val wavePerPoint = Array(4) { TreeMap<Int, String>() }
+        val shapeInit = Array(4) { TreeMap<Int, String>() }
         val shapePerFrame = Array(4) { TreeMap<Int, String>() }
 
+        // Infer "Author - Preset Name" from standard MilkDrop filenames when metadata comments aren't present
         var parsedName = name
         var parsedAuthor = author
         var parsedCategory = category
+        var hasExplicitAuthor = false
+        if (name.contains(" - ") && (author in setOf("Community", "Imported .milk") || author.endsWith(".zip", ignoreCase = true))) {
+            val parts = name.split(" - ", limit = 2)
+            if (parts[0].isNotBlank() && parts[1].isNotBlank()) {
+                parsedAuthor = parts[0].trim()
+                parsedName = parts[1].trim()
+            }
+        }
 
         rawText.lineSequence().forEach { rawLine ->
             val line = rawLine.trim()
@@ -36,6 +50,7 @@ object MilkPresetParser {
                     parsedName = line.substringAfter(":").trim().ifEmpty { parsedName }
                 } else if (line.startsWith("// AUTHOR:", ignoreCase = true)) {
                     parsedAuthor = line.substringAfter(":").trim().ifEmpty { parsedAuthor }
+                    hasExplicitAuthor = true
                 } else if (line.startsWith("// CATEGORY:", ignoreCase = true)) {
                     parsedCategory = line.substringAfter(":").trim().ifEmpty { parsedCategory }
                 }
@@ -49,53 +64,77 @@ object MilkPresetParser {
             val lowerKey = key.lowercase()
 
             when {
-                lowerKey.startsWith("per_frame_init_") -> {
-                    val idx = lowerKey.removePrefix("per_frame_init_").toIntOrNull()
-                    if (idx != null) perFrameInitLines[idx] = value
+                lowerKey.startsWith("per_frame_init_") || lowerKey.startsWith("per_frame_init") -> {
+                    val idx = lowerKey.removePrefix("per_frame_init").removePrefix("_").toIntOrNull()
+                    if (idx != null) perFrameInitLines[idx] = value.removePrefix("`")
                 }
-                lowerKey.startsWith("per_frame_") -> {
-                    val idx = lowerKey.removePrefix("per_frame_").toIntOrNull()
-                    if (idx != null) perFrameLines[idx] = value
+                lowerKey.startsWith("per_frame_") || (lowerKey.startsWith("per_frame") && !lowerKey.contains("init")) -> {
+                    val idx = lowerKey.removePrefix("per_frame").removePrefix("_").toIntOrNull()
+                    if (idx != null) perFrameLines[idx] = value.removePrefix("`")
                 }
-                lowerKey.startsWith("per_pixel_") -> {
-                    val idx = lowerKey.removePrefix("per_pixel_").toIntOrNull()
-                    if (idx != null) perPixelLines[idx] = value
+                lowerKey.startsWith("per_pixel_") || lowerKey.startsWith("per_pixel") -> {
+                    val idx = lowerKey.removePrefix("per_pixel").removePrefix("_").toIntOrNull()
+                    if (idx != null) perPixelLines[idx] = value.removePrefix("`")
+                }
+                lowerKey.startsWith("warp_") -> {
+                    val idx = lowerKey.removePrefix("warp_").toIntOrNull()
+                    if (idx != null) warpShaderLines[idx] = value.removePrefix("`")
+                }
+                lowerKey.startsWith("comp_") -> {
+                    val idx = lowerKey.removePrefix("comp_").toIntOrNull()
+                    if (idx != null) compShaderLines[idx] = value.removePrefix("`")
+                }
+                lowerKey.startsWith("wave_") && lowerKey.contains("_init") -> {
+                    val waveIdx = lowerKey.substringAfter("wave_").substringBefore("_").toIntOrNull()
+                    val lineIdx = lowerKey.substringAfter("_init").removePrefix("_").toIntOrNull()
+                    if (waveIdx != null && waveIdx in 0..3 && lineIdx != null) {
+                        waveInit[waveIdx][lineIdx] = value.removePrefix("`")
+                    }
                 }
                 lowerKey.startsWith("wave_") && lowerKey.contains("_per_frame") -> {
                     val waveIdx = lowerKey.substringAfter("wave_").substringBefore("_").toIntOrNull()
-                    val lineIdx = lowerKey.substringAfter("_per_frame").toIntOrNull()
+                    val lineIdx = lowerKey.substringAfter("_per_frame").removePrefix("_").toIntOrNull()
                     if (waveIdx != null && waveIdx in 0..3 && lineIdx != null) {
-                        wavePerFrame[waveIdx][lineIdx] = value
+                        wavePerFrame[waveIdx][lineIdx] = value.removePrefix("`")
                     }
                 }
                 lowerKey.startsWith("wave_") && lowerKey.contains("_per_point") -> {
                     val waveIdx = lowerKey.substringAfter("wave_").substringBefore("_").toIntOrNull()
-                    val lineIdx = lowerKey.substringAfter("_per_point").toIntOrNull()
+                    val lineIdx = lowerKey.substringAfter("_per_point").removePrefix("_").toIntOrNull()
                     if (waveIdx != null && waveIdx in 0..3 && lineIdx != null) {
-                        wavePerPoint[waveIdx][lineIdx] = value
+                        wavePerPoint[waveIdx][lineIdx] = value.removePrefix("`")
+                    }
+                }
+                lowerKey.startsWith("shape_") && lowerKey.contains("_init") -> {
+                    val shapeIdx = lowerKey.substringAfter("shape_").substringBefore("_").toIntOrNull()
+                    val lineIdx = lowerKey.substringAfter("_init").removePrefix("_").toIntOrNull()
+                    if (shapeIdx != null && shapeIdx in 0..3 && lineIdx != null) {
+                        shapeInit[shapeIdx][lineIdx] = value.removePrefix("`")
                     }
                 }
                 lowerKey.startsWith("shape_") && lowerKey.contains("_per_frame") -> {
                     val shapeIdx = lowerKey.substringAfter("shape_").substringBefore("_").toIntOrNull()
-                    val lineIdx = lowerKey.substringAfter("_per_frame").toIntOrNull()
+                    val lineIdx = lowerKey.substringAfter("_per_frame").removePrefix("_").toIntOrNull()
                     if (shapeIdx != null && shapeIdx in 0..3 && lineIdx != null) {
-                        shapePerFrame[shapeIdx][lineIdx] = value
+                        shapePerFrame[shapeIdx][lineIdx] = value.removePrefix("`")
                     }
                 }
                 else -> kv[lowerKey] = value
             }
         }
 
-        fun f(k: String, default: Float): Float = kv[k]?.toFloatOrNull() ?: default
-        fun i(k: String, default: Int): Int = kv[k]?.toFloatOrNull()?.toInt() ?: default
-        fun b(k: String, default: Boolean): Boolean = (kv[k]?.toFloatOrNull() ?: if (default) 1f else 0f) >= 0.5f
+        fun scalar(k: String): String? = kv[k]?.substringBefore("//")?.trim()?.takeIf { it.isNotEmpty() }
+        fun f(k: String, default: Float): Float = scalar(k)?.toFloatOrNull() ?: default
+        fun i(k: String, default: Int): Int = scalar(k)?.toFloatOrNull()?.toInt() ?: default
+        fun b(k: String, default: Boolean): Boolean = (scalar(k)?.toFloatOrNull() ?: if (default) 1f else 0f) >= 0.5f
 
         val waves = (0..3).mapNotNull { idx ->
             val p = "wavecode_${idx}_"
             val enabled = b("${p}enabled", false)
+            val wi = waveInit[idx].values.joinToString("\n")
             val pf = wavePerFrame[idx].values.joinToString("\n")
             val pp = wavePerPoint[idx].values.joinToString("\n")
-            if (!enabled && pf.isBlank() && pp.isBlank()) null
+            if (!enabled && wi.isBlank() && pf.isBlank() && pp.isBlank()) null
             else CustomWaveConfig(
                 index = idx,
                 enabled = enabled,
@@ -110,6 +149,7 @@ object MilkPresetParser {
                 g = f("${p}g", 1.0f),
                 b = f("${p}b", 1.0f),
                 a = f("${p}a", 1.0f),
+                initCode = wi,
                 perFrameCode = pf,
                 perPointCode = pp
             )
@@ -118,8 +158,9 @@ object MilkPresetParser {
         val shapes = (0..3).mapNotNull { idx ->
             val p = "shapecode_${idx}_"
             val enabled = b("${p}enabled", false)
+            val si = shapeInit[idx].values.joinToString("\n")
             val pf = shapePerFrame[idx].values.joinToString("\n")
-            if (!enabled && pf.isBlank()) null
+            if (!enabled && si.isBlank() && pf.isBlank()) null
             else CustomShapeConfig(
                 index = idx,
                 enabled = enabled,
@@ -127,11 +168,13 @@ object MilkPresetParser {
                 additive = b("${p}additive", false),
                 thickOutline = b("${p}thickoutline", false),
                 textured = b("${p}textured", false),
-                numInst = i("${p}num_inst", 1).coerceIn(1, 32),
+                numInst = i("${p}num_inst", 1).coerceIn(1, 128),
                 x = f("${p}x", 0.5f),
                 y = f("${p}y", 0.5f),
                 rad = f("${p}rad", 0.1f),
                 ang = f("${p}ang", 0.0f),
+                texAng = f("${p}tex_ang", 0.0f),
+                texZoom = f("${p}tex_zoom", 1.0f),
                 r = f("${p}r", 1.0f),
                 g = f("${p}g", 0.0f),
                 b = f("${p}b", 0.0f),
@@ -144,8 +187,18 @@ object MilkPresetParser {
                 borderG = f("${p}border_g", 1.0f),
                 borderB = f("${p}border_b", 1.0f),
                 borderA = f("${p}border_a", 0.0f),
+                initCode = si,
                 perFrameCode = pf
             )
+        }
+
+        val psVer = i("psversion", 0)
+        val psWarp = i("psversion_warp", psVer)
+        val psComp = i("psversion_comp", psVer)
+        val warpCode = warpShaderLines.values.joinToString("\n")
+        val compCode = compShaderLines.values.joinToString("\n")
+        if (!hasExplicitAuthor && (psVer >= 2 || warpCode.isNotBlank() || compCode.isNotBlank()) && parsedCategory == "Imported") {
+            parsedCategory = "MilkDrop 2"
         }
 
         return MilkPreset(
@@ -155,7 +208,7 @@ object MilkPresetParser {
             category = parsedCategory,
             rating = f("frating", 4.5f),
             fDecay = f("fdecay", 0.98f).coerceIn(0.5f, 1.0f),
-            fGammaAdj = f("fgammaadj", 1.5f).coerceIn(0.5f, 4.0f),
+            fGammaAdj = f("fgammaadj", 1.5f).coerceIn(0.35f, 4.0f),
             fVideoEchoZoom = f("fvideoechozoom", 1.0f),
             fVideoEchoAlpha = f("fvideoechoalpha", 0.0f).coerceIn(0f, 1f),
             nVideoEchoOrientation = i("nvideoechoorientation", 0).coerceIn(0, 3),
@@ -167,6 +220,7 @@ object MilkPresetParser {
             bMaximizeWaveColor = b("bmaximizewavecolor", true),
             bTexWrap = b("btexwrap", true),
             bDarkenCenter = b("bdarkencenter", false),
+            bMotionVectorsOn = b("bmotionvectorson", true),
             bBrighten = b("bbrighten", false),
             bDarken = b("bdarken", false),
             bSolarize = b("bsolarize", false),
@@ -219,6 +273,11 @@ object MilkPresetParser {
             perPixelCode = perPixelLines.values.joinToString("\n"),
             customWaves = waves,
             customShapes = shapes,
+            psVersion = psVer,
+            psVersionWarp = psWarp,
+            psVersionComp = psComp,
+            warpShaderCode = warpCode,
+            compShaderCode = compCode,
             rawSource = rawText,
             isUserImported = isUserImported
         )
@@ -229,6 +288,10 @@ object MilkPresetParser {
         sb.appendLine("// NAME: ${preset.name}")
         sb.appendLine("// AUTHOR: ${preset.author}")
         sb.appendLine("// CATEGORY: ${preset.category}")
+        if (preset.psVersion > 0) sb.appendLine("MILKDROP_PRESET_VERSION=201")
+        if (preset.psVersion > 0) sb.appendLine("PSVERSION=${preset.psVersion}")
+        if (preset.psVersionWarp > 0) sb.appendLine("PSVERSION_WARP=${preset.psVersionWarp}")
+        if (preset.psVersionComp > 0) sb.appendLine("PSVERSION_COMP=${preset.psVersionComp}")
         sb.appendLine("[preset00]")
         sb.appendLine("fRating=${preset.rating}")
         sb.appendLine("fGammaAdj=${preset.fGammaAdj}")
@@ -244,6 +307,7 @@ object MilkPresetParser {
         sb.appendLine("bMaximizeWaveColor=${if (preset.bMaximizeWaveColor) 1 else 0}")
         sb.appendLine("bTexWrap=${if (preset.bTexWrap) 1 else 0}")
         sb.appendLine("bDarkenCenter=${if (preset.bDarkenCenter) 1 else 0}")
+        sb.appendLine("bMotionVectorsOn=${if (preset.bMotionVectorsOn) 1 else 0}")
         sb.appendLine("bBrighten=${if (preset.bBrighten) 1 else 0}")
         sb.appendLine("bDarken=${if (preset.bDarken) 1 else 0}")
         sb.appendLine("bSolarize=${if (preset.bSolarize) 1 else 0}")
@@ -252,9 +316,12 @@ object MilkPresetParser {
         sb.appendLine("fWaveScale=${preset.fWaveScale}")
         sb.appendLine("fWaveSmoothing=${preset.fWaveSmoothing}")
         sb.appendLine("fWaveParam=${preset.fWaveParam}")
+        sb.appendLine("fModWaveAlphaStart=${preset.fModWaveAlphaStart}")
+        sb.appendLine("fModWaveAlphaEnd=${preset.fModWaveAlphaEnd}")
         sb.appendLine("fWarpAnimSpeed=${preset.fWarpAnimSpeed}")
         sb.appendLine("fWarpScale=${preset.fWarpScale}")
         sb.appendLine("fZoomExponent=${preset.fZoomExponent}")
+        sb.appendLine("fShader=${preset.fShader}")
         sb.appendLine("zoom=${preset.zoom}")
         sb.appendLine("rot=${preset.rot}")
         sb.appendLine("cx=${preset.cx}")
@@ -288,6 +355,66 @@ object MilkPresetParser {
         sb.appendLine("mv_g=${preset.mvG}")
         sb.appendLine("mv_b=${preset.mvB}")
         sb.appendLine("mv_a=${preset.mvA}")
+
+        preset.customWaves.forEach { w ->
+            val p = "wavecode_${w.index}_"
+            sb.appendLine("${p}enabled=${if (w.enabled) 1 else 0}")
+            sb.appendLine("${p}samples=${w.samples}")
+            sb.appendLine("${p}bSpectrum=${if (w.bSpectrum) 1 else 0}")
+            sb.appendLine("${p}bUseDots=${if (w.bUseDots) 1 else 0}")
+            sb.appendLine("${p}bDrawThick=${if (w.bDrawThick) 1 else 0}")
+            sb.appendLine("${p}bAdditive=${if (w.bAdditive) 1 else 0}")
+            sb.appendLine("${p}scaling=${w.scaling}")
+            sb.appendLine("${p}smoothing=${w.smoothing}")
+            sb.appendLine("${p}r=${w.r}")
+            sb.appendLine("${p}g=${w.g}")
+            sb.appendLine("${p}b=${w.b}")
+            sb.appendLine("${p}a=${w.a}")
+            w.initCode.lines().filter { it.isNotBlank() }.forEachIndexed { idx, line ->
+                sb.appendLine("wave_${w.index}_init${idx + 1}=$line")
+            }
+            w.perFrameCode.lines().filter { it.isNotBlank() }.forEachIndexed { idx, line ->
+                sb.appendLine("wave_${w.index}_per_frame${idx + 1}=$line")
+            }
+            w.perPointCode.lines().filter { it.isNotBlank() }.forEachIndexed { idx, line ->
+                sb.appendLine("wave_${w.index}_per_point${idx + 1}=$line")
+            }
+        }
+
+        preset.customShapes.forEach { s ->
+            val p = "shapecode_${s.index}_"
+            sb.appendLine("${p}enabled=${if (s.enabled) 1 else 0}")
+            sb.appendLine("${p}sides=${s.sides}")
+            sb.appendLine("${p}additive=${if (s.additive) 1 else 0}")
+            sb.appendLine("${p}thickOutline=${if (s.thickOutline) 1 else 0}")
+            sb.appendLine("${p}textured=${if (s.textured) 1 else 0}")
+            sb.appendLine("${p}num_inst=${s.numInst}")
+            sb.appendLine("${p}x=${s.x}")
+            sb.appendLine("${p}y=${s.y}")
+            sb.appendLine("${p}rad=${s.rad}")
+            sb.appendLine("${p}ang=${s.ang}")
+            sb.appendLine("${p}tex_ang=${s.texAng}")
+            sb.appendLine("${p}tex_zoom=${s.texZoom}")
+            sb.appendLine("${p}r=${s.r}")
+            sb.appendLine("${p}g=${s.g}")
+            sb.appendLine("${p}b=${s.b}")
+            sb.appendLine("${p}a=${s.a}")
+            sb.appendLine("${p}r2=${s.r2}")
+            sb.appendLine("${p}g2=${s.g2}")
+            sb.appendLine("${p}b2=${s.b2}")
+            sb.appendLine("${p}a2=${s.a2}")
+            sb.appendLine("${p}border_r=${s.borderR}")
+            sb.appendLine("${p}border_g=${s.borderG}")
+            sb.appendLine("${p}border_b=${s.borderB}")
+            sb.appendLine("${p}border_a=${s.borderA}")
+            s.initCode.lines().filter { it.isNotBlank() }.forEachIndexed { idx, line ->
+                sb.appendLine("shape_${s.index}_init${idx + 1}=$line")
+            }
+            s.perFrameCode.lines().filter { it.isNotBlank() }.forEachIndexed { idx, line ->
+                sb.appendLine("shape_${s.index}_per_frame${idx + 1}=$line")
+            }
+        }
+
         preset.perFrameInitCode.lines().filter { it.isNotBlank() }.forEachIndexed { idx, line ->
             sb.appendLine("per_frame_init_${idx + 1}=$line")
         }
@@ -296,6 +423,12 @@ object MilkPresetParser {
         }
         preset.perPixelCode.lines().filter { it.isNotBlank() }.forEachIndexed { idx, line ->
             sb.appendLine("per_pixel_${idx + 1}=$line")
+        }
+        preset.warpShaderCode.lines().filter { it.isNotBlank() }.forEachIndexed { idx, line ->
+            sb.appendLine("warp_${idx + 1}=`$line")
+        }
+        preset.compShaderCode.lines().filter { it.isNotBlank() }.forEachIndexed { idx, line ->
+            sb.appendLine("comp_${idx + 1}=`$line")
         }
         return sb.toString()
     }

@@ -146,9 +146,10 @@ object AiPresetGenerator {
             Result.failure(Exception("AI preset generation timed out after 60 seconds. Please try again."))
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
-            Log.e(TAG, "AI preset generation failed", e)
-            Result.failure(Exception(e.localizedMessage ?: "Failed to generate preset."))
+        } catch (t: Throwable) {
+            Log.e(TAG, "AI preset generation failed", t)
+            val msg = t.localizedMessage ?: t.javaClass.simpleName ?: "Failed to generate preset."
+            Result.failure(Exception(msg))
         }
     }
 }
